@@ -17,22 +17,14 @@
 ######################################################################
 
 # Pseudocode:
-# 1. Read configuration and create operational directories.
-# 2. Configure terminal and file logging.
-# 3. Connect to PostgreSQL and create the staging table.
-# 4. Scan the incoming directory for CSV files.
-# 5. Reject files below the minimum size.
-# 6. Reject files that do not contain all required headers.
-# 7. Read valid files and normalize text, numbers and dates.
-# 8. Remove duplicate order IDs while retaining the last record.
-# 9. Quarantine invalid quantities and rebate percentages.
-# 10. Exclude valid cancelled orders from database persistence.
-# 11. Calculate gross and net commercial revenue.
-# 12. Export quarantined records to CSV.
-# 13. Transactionally replace PostgreSQL staging records.
-# 14. Verify row counts and reconciliation totals.
-# 15. Archive successfully processed files.
-# 16. Release database resources.
+# 1. Start fresh terminal/file logging, read configuration and create directories.
+# 2. Connect to PostgreSQL and initialize the clean-order staging table.
+# 3. Scan incoming CSVs; reject files that fail size or required-header checks.
+# 4. Normalize text, numeric values and mixed-format dates in accepted files.
+# 5. Keep the latest order ID, quarantine rule failures and filter cancellations.
+# 6. Calculate gross/net revenue and export quarantined records.
+# 7. Transactionally replace staging data and verify counts and reconciliation.
+# 8. Archive processed files, release resources and always log execution end.
 
 import configparser
 import logging
@@ -80,6 +72,7 @@ QUARANTINE_COLUMNS = [
 ]
 
 
+# Specification Part A — Resolve configuration-driven filesystem paths.
 def resolve_path(path_value):
     """Convert a relative configuration path into a project path."""
 
@@ -91,6 +84,7 @@ def resolve_path(path_value):
     return base_dir / path
 
 
+# Specification Part A — Load and validate application configuration.
 def load_config():
     """Read and validate settings.ini."""
 
@@ -134,6 +128,7 @@ def load_config():
     return config
 
 
+# Specification Part A — Prepare archive, rejection, output and log directories.
 def setup_directories(config):
     """Create all required operational directories."""
 
@@ -154,6 +149,7 @@ def setup_directories(config):
         )
 
 
+# Specification Part A — Configure identical terminal and file logging.
 def setup_logging(log_file):
     """Write identical messages to the terminal and a fresh log file."""
 
@@ -179,6 +175,7 @@ def setup_logging(log_file):
     )
 
 
+# Specification Part A — Create and verify the PostgreSQL connection.
 def create_database_engine(config):
     """Create and test the PostgreSQL connection."""
 
@@ -208,6 +205,7 @@ def create_database_engine(config):
     return engine
 
 
+# Specification Part A — Initialize the clean-order staging table.
 def initialize_database(engine, sql_file):
     """Create the clean-order staging table."""
 
@@ -232,6 +230,7 @@ def initialize_database(engine, sql_file):
     )
 
 
+# Specification Part A — Parse the configured mandatory source schema.
 def get_required_columns(config):
     """Convert the configured column list into a set."""
 
@@ -256,6 +255,7 @@ def get_required_columns(config):
     return required_columns
 
 
+# Specification Part B — Apply the pre-read size and header validation gates.
 def validate_source_file(
     file_path,
     minimum_size,
@@ -304,6 +304,7 @@ def validate_source_file(
     return True, "File validation passed."
 
 
+# Specification Parts B and E — Route rejected or processed files safely.
 def move_file_safely(
     source_file,
     destination_directory,
@@ -342,6 +343,7 @@ def move_file_safely(
     return destination_file
 
 
+# Specification Parts C–E — Clean, quarantine, filter and derive order metrics.
 def clean_and_transform(
     source_df,
     maximum_rebate,
@@ -538,6 +540,7 @@ def clean_and_transform(
     return valid_df, quarantine_df, metrics
 
 
+# Specification Part D — Persist row-level business-rule failures.
 def export_quarantine(
     quarantine_df,
     output_file,
@@ -565,6 +568,7 @@ def export_quarantine(
     )
 
 
+# Specification Part E — Replace staging data in one transaction.
 def load_valid_orders(engine, valid_df):
     """Replace staging data inside one transaction."""
 
@@ -591,6 +595,7 @@ def load_valid_orders(engine, valid_df):
     )
 
 
+# Specification Part E — Verify loaded counts and commercial totals.
 def verify_database(engine, expected_rows):
     """Verify the database count and revenue totals."""
 
@@ -641,6 +646,7 @@ def verify_database(engine, expected_rows):
     return total_gross, total_net
 
 
+# Specification Part E — Prove that every source row has one outcome.
 def verify_reconciliation(metrics):
     """Prove that every incoming row is accounted for."""
 
@@ -673,6 +679,7 @@ def verify_reconciliation(metrics):
     )
 
 
+# Specification Part E — Assemble batch outputs, including empty results.
 def combine_dataframes(
     dataframes,
     columns,
@@ -690,6 +697,7 @@ def combine_dataframes(
     )
 
 
+# Specification Parts A–E — Orchestrate the complete processing workflow.
 def main():
     """Control the complete validation and transformation pipeline."""
 
